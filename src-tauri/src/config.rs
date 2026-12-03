@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn default_cat_breed() -> String {
@@ -228,11 +228,11 @@ fn hotkey_key_to_win_vk(key: &str) -> Option<u32> {
 }
 
 fn default_autostart() -> bool {
-    true
+    false
 }
 
 fn default_mcp_port() -> u16 {
-    27420
+    27520
 }
 
 fn default_obs_enabled() -> bool {
@@ -240,7 +240,7 @@ fn default_obs_enabled() -> bool {
 }
 
 fn default_obs_port() -> u16 {
-    27421
+    27521
 }
 
 fn default_obs_hide_pet() -> bool {
@@ -779,7 +779,7 @@ pub fn app_data_dir() -> PathBuf {
         let base = std::env::var("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("."));
-        base.join("kuro-cat-pet")
+        base.join("kuro-cat-xp")
     }
     #[cfg(target_os = "macos")]
     {
@@ -788,14 +788,14 @@ pub fn app_data_dir() -> PathBuf {
             .unwrap_or_else(|_| PathBuf::from("."));
         home.join("Library")
             .join("Application Support")
-            .join("kuro-cat-pet")
+            .join("kuro-cat-xp")
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         let home = std::env::var("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("."));
-        home.join(".config").join("kuro-cat-pet")
+        home.join(".config").join("kuro-cat-xp")
     }
 }
 
@@ -847,12 +847,15 @@ pub fn save_settings(settings: &AppSettings) {
 }
 
 pub fn try_save_settings(settings: &AppSettings) -> std::io::Result<()> {
+    save_local_json(&config_path(), settings)
+}
+
+pub(crate) fn save_local_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
     static NEXT_WRITE: AtomicUsize = AtomicUsize::new(0);
-    let path = config_path();
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(settings).map_err(std::io::Error::other)?;
+    let json = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
     let write_id = NEXT_WRITE.fetch_add(1, Ordering::Relaxed);
     let temporary_path = path.with_extension(format!("json.{}.{write_id}.tmp", std::process::id()));
     let result = fs::write(&temporary_path, json).and_then(|()| fs::rename(&temporary_path, path));
@@ -879,8 +882,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     }
 
     let subkey = to_wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-    let value_name = to_wide("KuroCat");
-    let legacy_value_name = to_wide("KuroCatPet");
+    let value_name = to_wide(crate::win_autostart::WINDOWS_RUN_VALUE_NAME);
 
     unsafe {
         let mut hkey: HKEY = std::ptr::null_mut();
@@ -894,9 +896,6 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
         if status != 0 {
             return Err(format!("RegOpenKeyExW failed with code {}", status));
         }
-
-        // Clean up legacy autostart key so users upgrading from <=v4.2 never run two copies
-        let _ = RegDeleteValueW(hkey, legacy_value_name.as_ptr());
 
         let result = if enabled {
             let exe = std::env::current_exe()
@@ -979,7 +978,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
             PathBuf::from(home).join(".config")
         });
     let autostart_dir = config_root.join("autostart");
-    let desktop_path = autostart_dir.join("kurocat.desktop");
+    let desktop_path = autostart_dir.join("kurocat-xp.desktop");
 
     if enabled {
         fs::create_dir_all(&autostart_dir).map_err(|e| e.to_string())?;
@@ -1023,7 +1022,7 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 
     let script = format!(
         "$desktop = [Environment]::GetFolderPath('Desktop'); \
-         $lnk = Join-Path $desktop 'KuroCat.lnk'; \
+         $lnk = Join-Path $desktop 'KuroCat XP.lnk'; \
          $ws = New-Object -ComObject WScript.Shell; \
          $s = $ws.CreateShortcut($lnk); \
          $s.TargetPath = '{exe}'; \
@@ -1307,7 +1306,7 @@ mod tests {
         assert!(!parsed.autostart_admin);
 
         let mut s = AppSettings::default();
-        assert!(s.autostart);
+        assert!(!s.autostart);
         assert!(!s.autostart_admin);
         // Existing user settings.json with explicit autostart=false must stay false across upgrades
         let existing_off = r#"{

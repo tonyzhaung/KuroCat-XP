@@ -4,6 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 
+const UPSTREAM_UPDATES_ENABLED: bool = false;
+const XP_UPDATE_MESSAGE: &str = "KuroCat XP 测试版通过独立的本地构建更新。";
 const OFFICIAL_API_LATEST: &str = "https://kurocat.org/releases/latest.json";
 const QIANYI_API_LATEST: &str = "https://qianyi.one/kurocat/releases/latest.json";
 const REPO_API_LATEST: &str = "https://api.github.com/repos/qianyiai/KuroCat/releases/latest";
@@ -809,6 +811,9 @@ fn fetch_latest_release_json() -> Result<String, String> {
 }
 
 pub fn check_latest_update() -> Result<UpdateInfo, String> {
+    if !UPSTREAM_UPDATES_ENABLED {
+        return Err(XP_UPDATE_MESSAGE.to_string());
+    }
     let raw_json = fetch_latest_release_json()?;
     let rel: GhRelease = serde_json::from_str(&raw_json)
         .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
@@ -1236,6 +1241,9 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
 }
 
 pub fn perform_update_install(app: &AppHandle, info: UpdateInfo) -> Result<(), String> {
+    if !UPSTREAM_UPDATES_ENABLED {
+        return Err(XP_UPDATE_MESSAGE.to_string());
+    }
     if !info.has_update {
         emit_progress(
             app,
@@ -1306,6 +1314,9 @@ fn sleep_interval_with_wake_detect(target_secs: u64) {
 }
 
 pub fn start_background_update_checker(app: AppHandle) {
+    if !UPSTREAM_UPDATES_ENABLED {
+        return;
+    }
     std::thread::spawn(move || {
         // Gentle initial delay after launch so startup stays instant & quiet
         std::thread::sleep(std::time::Duration::from_secs(BG_UPDATE_INITIAL_DELAY_SECS));

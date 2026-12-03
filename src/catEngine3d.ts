@@ -4159,6 +4159,10 @@ export class KuroCatEngine3D {
     }
   }
 
+  public isResting(): boolean {
+    return this.asleep || this.idleAct?.kind === 'doze';
+  }
+
   public getSleepStatus(): { asleep: boolean; sleepAmt: number; idleSec: number; sleepAfterSec: number } {
     return {
       asleep: this.asleep,

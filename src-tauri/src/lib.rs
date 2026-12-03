@@ -4,6 +4,7 @@ mod bubble_headroom;
 mod cats;
 mod companion_hooks;
 mod config;
+mod experience;
 mod game_detect;
 mod gamepad;
 mod handover_stage;
@@ -1595,7 +1596,7 @@ fn get_mcp_config() -> String {
 fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let (port, lang) = {
         let s = state.settings.lock().unwrap();
-        (if s.mcp_port == 0 { 27420 } else { s.mcp_port }, s.language.clone())
+        (if s.mcp_port == 0 { 27520 } else { s.mcp_port }, s.language.clone())
     };
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
@@ -1839,10 +1840,10 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             "black".to_string()
         };
         if patch.mcp_port == 0 {
-            patch.mcp_port = 27420;
+            patch.mcp_port = 27520;
         }
         if patch.obs_port == 0 {
-            patch.obs_port = 27421;
+            patch.obs_port = 27521;
         }
         if !patch.obs_enabled {
             patch.obs_hide_pet = false;
@@ -8783,7 +8784,7 @@ fn win_elevated_webview2_user_data_folder(
     exe_dir: &std::path::Path,
 ) -> std::path::PathBuf {
     local_app_data
-        .map(|base| base.join("com.kurocat.pet").join("EBWebView-Admin"))
+        .map(|base| base.join("com.kurocat.xp").join("EBWebView-Admin"))
         .unwrap_or_else(|| exe_dir.join("WebView2Data-Admin"))
 }
 
@@ -8920,9 +8921,9 @@ static WINDOWS_SINGLE_INSTANCE_MUTEX: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
 #[cfg(windows)]
-const WIN_SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\KuroCat.SingleInstance.Mutex";
+const WIN_SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\KuroCatXP.SingleInstance.Mutex";
 #[cfg(windows)]
-const WIN_SINGLE_INSTANCE_WAKE_EVENT: &str = "Local\\KuroCat.ShowExisting.Event";
+const WIN_SINGLE_INSTANCE_WAKE_EVENT: &str = "Local\\KuroCatXP.ShowExisting.Event";
 
 #[cfg(windows)]
 fn win_try_acquire_named_mutex(name: &str) -> Result<usize, bool> {
@@ -9840,13 +9841,10 @@ pub fn run() {
             #[cfg(windows)]
             win_start_single_instance_wake_listener(handle.clone());
             updater::start_background_update_checker(handle.clone());
-            std::thread::spawn(|| {
-                companion_hooks::repair_legacy_companion_hooks_on_startup();
-            });
 
             let http_handle = handle.clone();
             let agent_handle = handle.clone();
-            let mcp_port = if s.mcp_port == 0 { 27420 } else { s.mcp_port };
+            let mcp_port = if s.mcp_port == 0 { 27520 } else { s.mcp_port };
             if s.mcp_enabled {
                 let _ = mcp::ensure_dsh_bridge_plugin(mcp_port);
             }
@@ -9990,6 +9988,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             obs::load_local_whale_avatar,
+            experience::load_experience,
+            experience::save_experience,
             get_settings,
             trackpad_unavailable,
             get_resolved_locale,

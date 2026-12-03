@@ -205,12 +205,12 @@ let settings: AppSettings = {
   soundMuted: false,
   expressionHotkeys: true,
   pauseHotkey: 'Alt+Shift+P',
-  autostart: true,
+  autostart: false,
   autostartAdmin: false,
   catBreed: 'black',
   laoWuHandover: true,
   mcpEnabled: true,
-  mcpPort: 27420,
+  mcpPort: 27520,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
   whiteKeyboard: false,
@@ -219,7 +219,7 @@ let settings: AppSettings = {
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   obsEnabled: false,
-  obsPort: 27421,
+  obsPort: 27521,
   obsHidePet: false,
   obsEyeAnchor: 'center',
   liveCaptureEnabled: false,
@@ -1246,7 +1246,7 @@ function syncUI(): void {
     obsCardBodyEl.classList.toggle('hidden', !settings.obsEnabled);
   }
   if (obsPortPillEl) {
-    obsPortPillEl.textContent = `:${settings.obsPort || 27421}`;
+    obsPortPillEl.textContent = `:${settings.obsPort || 27521}`;
     obsPortPillEl.classList.toggle('hidden', !settings.obsEnabled);
   }
   if (liveCardBodyEl) {

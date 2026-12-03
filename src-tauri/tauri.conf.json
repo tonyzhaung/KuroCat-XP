@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "KuroCat",
-  "version": "5.1.9",
-  "identifier": "com.kurocat.pet",
+  "productName": "KuroCat XP",
+  "mainBinaryName": "KuroCatXP",
+  "version": "0.1.0",
+  "identifier": "com.kurocat.xp",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -15,7 +16,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "KuroCat",
+        "title": "KuroCat XP",
         "width": 420,
         "height": 440,
         "resizable": false,
@@ -35,7 +36,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "KuroCat",
+    "publisher": "KuroCat XP",
     "shortDescription": "Minimalist desktop cat typing & mouse companion",
     "icon": [
       "icons/32x32.png",

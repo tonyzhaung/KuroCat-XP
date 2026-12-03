@@ -11,6 +11,7 @@ import {
 } from './tailKeyTypes';
 import type { KuroCatEngine, PeekEdge } from './catEngine';
 import { catAudio } from './audio';
+import { EXPERIENCE_STORAGE_KEY, ExperienceTracker, experienceLevel, readExperience, type ExperienceTotals } from './experience';
 import {
   AgentCompanionController,
   computeAgentBubbleAnchor,
@@ -229,7 +230,7 @@ let settings: AppSettings = {
   catBreed: 'black',
   laoWuHandover: true,
   mcpEnabled: true,
-  mcpPort: 27420,
+  mcpPort: 27520,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
   whiteKeyboard: false,
@@ -977,6 +978,91 @@ let lastPadPoints: readonly PadPoint[] = [];
 let padUnavailable = false;
 let active3d = false;
 let privacyActive = false;
+let experienceTracker: ExperienceTracker | null = null;
+let experiencePaused = false;
+
+function experienceInputPaused(): boolean {
+  return displaySleeping || privacyActive || experiencePaused;
+}
+
+function experienceCatAwake(): boolean {
+  const activeEngine = active3d ? engine3d : engine;
+  return activeEngine !== null && !activeEngine.isResting();
+}
+
+function trackExperienceInput(input: InputEvent): void {
+  const tracker = experienceTracker;
+  if (!tracker || experienceInputPaused()) return;
+  const now = performance.now();
+  tracker.tick(now, experienceCatAwake());
+  if (input.kind === 'keyDown' && !input.repeat && !isModifierVk(input.vk)) {
+    tracker.noteKey(now);
+  } else if (input.kind === 'mouseMove') {
+    tracker.noteMouseMove(now, input.x, input.y);
+  } else if (input.kind === 'mouseDown' || input.kind === 'mouseWheel') {
+    tracker.noteActivity(now);
+  }
+}
+
+async function startExperienceHud(): Promise<void> {
+  const hud = document.getElementById('experience-hud');
+  const levelLabel = document.getElementById('experience-level');
+  const scoreLabel = document.getElementById('experience-score');
+  const progressBar = document.getElementById('experience-progress') as HTMLProgressElement | null;
+  if (!hud || !levelLabel || !scoreLabel || !progressBar || experienceTracker) return;
+
+  let persisted: ExperienceTotals | null = null;
+  let totals: ExperienceTotals;
+  try {
+    persisted = await invoke<ExperienceTotals | null>('load_experience');
+    totals = persisted ?? readExperience(window.localStorage.getItem(EXPERIENCE_STORAGE_KEY));
+  } catch {
+    console.warn('KuroCat XP could not load its experience file.');
+    totals = readExperience(null);
+  }
+  const tracker = new ExperienceTracker(totals);
+  experienceTracker = tracker;
+  let lastRendered = '';
+  let lastSaved = persisted ? JSON.stringify(persisted) : '';
+  let saving = false;
+  let saveErrorReported = false;
+
+  const refresh = () => {
+    if (experienceInputPaused()) tracker.resetActivity();
+    else tracker.tick(performance.now(), experienceCatAwake());
+
+    const totals = tracker.snapshot();
+    const { level, progress, required } = experienceLevel(totals);
+    const score = (Math.floor(progress * 10) / 10).toFixed(1) + ' / ' + required + ' XP';
+    const levelText = 'Lv. ' + level;
+    if (lastRendered !== levelText + score) {
+      levelLabel.textContent = levelText;
+      scoreLabel.textContent = score;
+      progressBar.max = required;
+      progressBar.value = progress;
+      lastRendered = levelText + score;
+    }
+
+    totals.activeMs = Math.floor(totals.activeMs);
+    const serialized = JSON.stringify(totals);
+    if (saving || serialized === lastSaved) return;
+    saving = true;
+    void invoke('save_experience', { totals }).then(() => {
+      lastSaved = serialized;
+      saveErrorReported = false;
+    }).catch(() => {
+      if (!saveErrorReported) console.warn('KuroCat XP could not save its progress.');
+      saveErrorReported = true;
+    }).finally(() => {
+      saving = false;
+    });
+  };
+
+  refresh();
+  hud.hidden = false;
+  window.setInterval(refresh, 750);
+  window.addEventListener('pagehide', refresh);
+}
 let gameActive = false;
 let gpuEcoActive = false;
 let tabletActive = false;
@@ -3311,8 +3397,10 @@ async function bootstrap(): Promise<void> {
     }
   };
 
+  await startExperienceHud();
   await listen<InputEvent>('kuro-input', (ev) => {
     const p = ev.payload;
+    trackExperienceInput(p);
     switch (p.kind) {
       case 'keyDown': {
         const isFocusedFishingControl =
@@ -3493,6 +3581,7 @@ async function bootstrap(): Promise<void> {
 
   await listen<boolean>('kuro-privacy', (ev) => {
     privacyActive = Boolean(ev.payload);
+    if (privacyActive) experienceTracker?.resetActivity();
     if (privacyActive) {
       setHoverFadeState(false, true);
       releaseVirtualKey(true);
@@ -3531,7 +3620,9 @@ async function bootstrap(): Promise<void> {
   });
 
   await listen<boolean>('kuro-pause-guard', (ev) => {
-    if (Boolean(ev.payload)) {
+    experiencePaused = Boolean(ev.payload);
+    if (experiencePaused) {
+      experienceTracker?.resetActivity();
       cleanupTransientPetOverlays();
     }
   });
@@ -3540,6 +3631,7 @@ async function bootstrap(): Promise<void> {
     const sleeping = Boolean(ev.payload);
     if (displaySleeping === sleeping) return;
     displaySleeping = sleeping;
+    if (sleeping) experienceTracker?.resetActivity();
     fishingController?.onDisplaySleep?.(sleeping);
     engine?.setDisplaySleeping(sleeping);
     engine3d?.setDisplaySleeping(sleeping);

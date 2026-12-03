@@ -3506,6 +3506,10 @@ export class KuroCatEngine {
     }
   }
 
+  public isResting(): boolean {
+    return this.asleep || this.idleAct?.kind === 'doze';
+  }
+
   public onGlobalMouseMove(nx: number, ny: number): void {
     if (this.fishing2dHook) return;
     const now = performance.now();
