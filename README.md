@@ -1,6 +1,14 @@
 # KuroCat XP
 
-KuroCat XP 是 [KuroCat v5.1.9](https://github.com/qianyiai/KuroCat/tree/v5.1.9) 的社区分支，在 Windows 桌宠上加入本地经验、等级和进度条。
+KuroCat XP 是基于 **KuroCat v5.1.9** 的 Windows 桌宠社区分支。
+
+**原项目维护者** `@qianyiai` 与 KuroCat Contributors。 [作者主页](https://github.com/qianyiai) · [原版项目](https://github.com/qianyiai/KuroCat) · [原版 v5.1.9](https://github.com/qianyiai/KuroCat/tree/v5.1.9)
+
+## XP 版新增功能
+
+- **经验值**。小猫清醒且电脑正在使用时累计时长经验，键盘输入和鼠标移动另计经验。
+- **等级和经验条**。小猫头顶显示当前等级和升级进度。
+- **本地存档**。退出重开可以接着累计。XP 版使用独立的配置和存档，可以和原版一起运行。
 
 ## Windows x64 试用
 
@@ -36,7 +44,7 @@ npm run tauri:build -- --no-bundle --target x86_64-pc-windows-msvc -- --locked
 
 ## 署名和协议
 
-KuroCat 由 [@qianyiai](https://github.com/qianyiai) 与 KuroCat Contributors 维护。本分支保留上游 Git 历史、版权声明和 [MIT 许可证](LICENSE)。完整项目说明见 [上游 README](https://github.com/qianyiai/KuroCat/blob/v5.1.9/README.md)。
+本分支保留上游 Git 历史、版权声明和 MIT 许可证。 [MIT 许可证](LICENSE) · [上游 README](https://github.com/qianyiai/KuroCat/blob/v5.1.9/README.md)
 
 大肥鱼运行时素材来自 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 和 [QCYTSN/dsh-dafeiyu](https://github.com/QCYTSN/dsh-dafeiyu)。 [素材许可](src/assets/dafeiyu/LICENSE-MIT.txt)
 
